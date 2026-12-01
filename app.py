@@ -1,4 +1,5 @@
 import json
+import time
 from google import genai
 import pandas as pd
 import streamlit as st
@@ -78,39 +79,65 @@ if uploaded_file and api_key:
     client = genai.Client(api_key=api_key)
     results = []
     progress = st.progress(0)
+    status_text = st.empty()
     mapped_cols = {title_col, specs_col, price_col, img_col}
+    cache = {}
 
     for idx, row in df.iterrows():
       raw_t = str(row.get(title_col, ""))
       raw_s = str(row.get(specs_col, ""))
+      status_text.text(
+          f"Generating listing {idx + 1} of {len(df)}: {raw_t[:40]}..."
+      )
 
-      prompt = f"""
-            Gumawa ng accurate at SEO-friendly e-commerce product listing mula LAMANG sa facts na ito:
-            Product: {raw_t}
-            Specs: {raw_s}
-            
-            STRICT RULES:
-            - HUWAG mag-imbento ng features, specs, dimensions, o warranty na hindi nabanggit sa itaas.
-            - Panatilihing factual at malinaw ang pagsulat.
-            
-            Ibalik ang sagot bilang valid JSON na may keys:
-            "title" (clean SEO title),
-            "description_html" (HTML formatted description na may <p> at <ul> bullet points base lamang sa specs),
-            "tags" (comma-separated SEO tags)
-            """
-      try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config={"response_mime_type": "application/json"},
-        )
-        ai_data = json.loads(response.text)
-      except Exception:
-        ai_data = {
-            "title": raw_t,
-            "description_html": f"<p>{raw_s}</p>",
-            "tags": "",
-        }
+      cache_key = f"{raw_t}||{raw_s}"
+      if cache_key in cache:
+        ai_data = cache[cache_key]
+      else:
+        prompt = f"""
+                Gumawa ng accurate at SEO-friendly e-commerce product listing mula LAMANG sa facts na ito:
+                Product: {raw_t}
+                Specs: {raw_s}
+                
+                STRICT RULES:
+                - HUWAG mag-imbento ng features, specs, dimensions, o warranty na hindi nabanggit sa itaas.
+                - Gumamit ng maayos na Title Case (huwag ALL CAPS).
+                
+                Ibalik ang sagot bilang valid JSON na may keys:
+                "title" (clean SEO product title),
+                "description_html" (persuasive HTML description na may <p> intro at <ul><li> bullet points base lamang sa specs),
+                "tags" (5-8 comma-separated SEO keywords),
+                "seo_title" (Google meta title, max 60 characters),
+                "seo_description" (Google meta description, max 155 characters)
+                """
+        ai_data = None
+        for attempt in range(3):
+          try:
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config={"response_mime_type": "application/json"},
+            )
+            ai_data = json.loads(response.text)
+            cache[cache_key] = ai_data
+            time.sleep(1.5)
+            break
+          except Exception as e:
+            if "429" in str(e) or "quota" in str(e).lower():
+              time.sleep(10)
+            else:
+              st.warning(f"Row {idx + 1} API notice: {e}")
+              break
+
+        if not ai_data:
+          clean_words = [w.lower() for w in raw_t.split() if len(w) > 2][:6]
+          ai_data = {
+              "title": raw_t.title(),
+              "description_html": f"<p>{raw_s}</p>",
+              "tags": ", ".join(clean_words),
+              "seo_title": raw_t.title()[:60],
+              "seo_description": raw_s[:155],
+          }
 
       price_val = row.get(price_col, "") if price_col != "(None)" else ""
       img_val = row.get(img_col, "") if img_col != "(None)" else ""
@@ -126,6 +153,8 @@ if uploaded_file and api_key:
             "Title": ai_data["title"],
             "Body (HTML)": ai_data["description_html"],
             "Tags": ai_data["tags"],
+            "SEO Title": ai_data.get("seo_title", ai_data["title"]),
+            "SEO Description": ai_data.get("seo_description", ""),
             "Published": "TRUE",
             "Variant Price": price_val,
             "Image Src": img_val,
@@ -135,6 +164,10 @@ if uploaded_file and api_key:
             "Name": ai_data["title"],
             "Description": ai_data["description_html"],
             "Tags": ai_data["tags"],
+            "Meta: _yoast_wpseo_title": ai_data.get(
+                "seo_title", ai_data["title"]
+            ),
+            "Meta: _yoast_wpseo_metadesc": ai_data.get("seo_description", ""),
             "Regular price": price_val,
             "Images": img_val,
         }
@@ -147,6 +180,7 @@ if uploaded_file and api_key:
       results.append(item)
       progress.progress((idx + 1) / len(df))
 
+    status_text.empty()
     st.session_state["generated_df"] = pd.DataFrame(results)
     st.session_state["export_platform"] = platform
 
