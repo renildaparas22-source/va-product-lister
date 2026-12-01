@@ -76,13 +76,17 @@ if uploaded_file and api_key:
   )
 
   if st.button("Generate SEO Listings"):
-    client = genai.Client(api_key=api_key)
+    # Ginamit ang v1beta endpoint para suportado ang lahat ng bagong Gemini models
+    client = genai.Client(
+        api_key=api_key, http_options={"api_version": "v1beta"}
+    )
     results = []
     progress = st.progress(0)
     status_text = st.empty()
     mapped_cols = {title_col, specs_col, price_col, img_col}
     cache = {}
-    models_to_try = ["gemini-3.8-flash", "gemini-3.8-flash-lite"]
+    # Pinalitan ng valid at active models ang listahan
+    models_to_try = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
     for idx, row in df.iterrows():
       raw_t = str(row.get(title_col, ""))
@@ -133,8 +137,11 @@ if uploaded_file and api_key:
                 or "quota" in err_msg.lower()
             ):
               time.sleep(5 * (attempt + 1))
+            elif "404" in err_msg and attempt < len(models_to_try) - 1:
+              # Subukan agad ang susunod na model kung hindi makita ang unang model
+              continue
             else:
-              st.warning(f"Row {idx + 1} API notice: {e}")
+              st.warning(f"Row {idx + 1} API notice ({current_model}): {e}")
               break
 
         if not ai_data:
