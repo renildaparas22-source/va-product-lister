@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="VA Product Listing AI", layout="wide")
-st.title("Product Listing Generator for VAs")
+st.title("WELCOME! to Product Listing Generator for VAs")
 st.write("I-upload ang raw supplier CSV para gumawa ng accurate at SEO-optimized Shopify o WooCommerce listings.")
 
 # --- 1. ACCESS & API CONFIGURATION ---
@@ -29,7 +29,7 @@ if not api_key:
   st.error("Walang nakitang GEMINI_API_KEY sa Streamlit Secrets. Kontakin ang admin.")
   st.stop()
 
-st.success("Access granted! Welcome to VA Product Lister.")
+st.success("Access granted!")
 
 
 # --- 2. ALL-IN-ONE SETTINGS SA UI ---
