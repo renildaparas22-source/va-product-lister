@@ -255,17 +255,20 @@ if "generated_df" in st.session_state:
     st.success(f"Tapos na! Lahat ng {total_rows} listings ay nagawa sa loob lang ng {elapsed} segundo!")
   else:
     st.warning(f"Tapos na ang {total_rows} listings sa loob ng {elapsed}s, pero {len(fb_logs)} item(s) ang gumamit ng basic formatting.")
-with st.expander("Tingnan ang detalye ng API notice"):
-for log in fb_logs:
-st.text(log)
-st.subheader("3. I-review o I-edit ang Generated Listings (Double-click sa cell para mag-edit)")
-edited_df = st.data_editor(st.session_state["generated_df"], num_rows="dynamic")
-plat = st.session_state["export_platform"]
-csv_data = edited_df.to_csv(index=False).encode("utf-8")
-st.download_button(
-label=f"Download Final {plat} CSV",
-data=csv_data,
-file_name=f"{plat.lower()}_listings.csv",
-mime="text/csv",
-type="primary",
-)
+    with st.expander("Tingnan ang detalye ng API notice"):
+      for log in fb_logs:
+        st.text(log)
+
+  st.subheader("3. I-review o I-edit ang Generated Listings (Double-click sa cell para mag-edit)")
+  edited_df = st.data_editor(st.session_state["generated_df"], num_rows="dynamic")
+
+  plat = st.session_state["export_platform"]
+  csv_data = edited_df.to_csv(index=False).encode("utf-8")
+  st.download_button(
+      label=f"Download Final {plat} CSV",
+      data=csv_data,
+      file_name=f"{plat.lower()}_listings.csv",
+      mime="text/csv",
+      type="primary",
+  )
+
