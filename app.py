@@ -11,18 +11,22 @@ st.write(
 )
 
 api_key = st.secrets.get("GEMINI_API_KEY", "")
-correct_password = st.secrets.get("VA_PASSWORD", "")
+raw_codes = st.secrets.get("ALLOWED_CODES", "")
+allowed_list = [c.strip() for c in raw_codes.split(",") if c.strip()]
 
-user_password = st.text_input("Ilagay ang iyong VA Access Code:", type="password")
+user_code = st.text_input("Ilagay ang iyong VA Access Code:", type="password")
 
-if not user_password:
+if not user_code:
   st.info("Maglagay ng Access Code para magamit ang tool.")
   st.stop()
-elif user_password != correct_password:
-  st.error("Maling Access Code. Kontakin ang admin para makakuha ng access.")
+elif user_code.strip() not in allowed_list:
+  st.error(
+      "Invalid o expired na ang Access Code mo. Kontakin ang admin para sa"
+      " access."
+  )
   st.stop()
 
-st.success("Access granted! Pwede ka nang mag-upload ng products.")
+st.success(f"Access granted! Welcome ({user_code.strip()}).")
 platform = st.selectbox("Piliin ang Export Format:", ["Shopify", "WooCommerce"])
 
 sample_df = pd.DataFrame({
