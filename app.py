@@ -10,7 +10,21 @@ st.write(
     " WooCommerce listings."
 )
 
-api_key = st.text_input("Ilagay ang Gemini API Key:", type="password")
+# Kunin ang nakatagong API key at password mula sa Streamlit Secrets
+api_key = st.secrets.get("GEMINI_API_KEY", "")
+correct_password = st.secrets.get("VA_PASSWORD", "")
+
+# Password check para sa mga VA
+user_password = st.text_input("Ilagay ang iyong VA Access Code:", type="password")
+
+if not user_password:
+  st.info("Maglagay ng Access Code para magamit ang tool.")
+  st.stop()
+elif user_password != correct_password:
+  st.error("Maling Access Code. Kontakin ang admin para makakuha ng access.")
+  st.stop()
+
+st.success("Access granted! Pwede ka nang mag-upload ng products.")
 platform = st.selectbox("Piliin ang Export Format:", ["Shopify", "WooCommerce"])
 
 sample_df = pd.DataFrame({
