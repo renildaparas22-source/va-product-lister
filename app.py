@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import io
 import json
 import re
 import time
@@ -260,11 +261,69 @@ if "generated_df" in st.session_state:
 
   plat = st.session_state["export_platform"]
   csv_data = edited_df.to_csv(index=False).encode("utf-8")
-  st.download_button(
-      label=f"Download Final {plat} CSV",
-      data=csv_data,
-      file_name=f"{plat.lower()}_listings.csv",
-      mime="text/csv",
-      type="primary",
-  )
+
+  # Create Formatted Excel (.xlsx)
+  excel_buffer = io.BytesIO()
+  with pd.ExcelWriter(excel_buffer, engine="openpyxl") as writer:
+      edited_df.to_excel(writer, index=False, sheet_name="Product Listings")
+      ws = writer.sheets["Product Listings"]
+
+      from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+      header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
+      header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+      cell_font = Font(name="Calibri", size=10)
+      thin_border = Border(
+          left=Side(style="thin", color="D1D5DB"),
+          right=Side(style="thin", color="D1D5DB"),
+          top=Side(style="thin", color="D1D5DB"),
+          bottom=Side(style="thin", color="D1D5DB")
+      )
+
+      for col_idx, col in enumerate(ws.columns, 1):
+          col_letter = ws.cell(row=1, column=col_idx).column_letter
+          header_val = str(ws.cell(row=1, column=col_idx).value or "")
+          max_len = len(header_val)
+
+          for row_idx, cell in enumerate(col, 1):
+              cell.border = thin_border
+              if row_idx == 1:
+                  cell.fill = header_fill
+                  cell.font = header_font
+                  cell.alignment = Alignment(horizontal="center", vertical="center")
+              else:
+                  cell.font = cell_font
+                  cell.alignment = Alignment(vertical="top", wrap_text=True)
+                  if "price" in header_val.lower() or "cost" in header_val.lower():
+                      try:
+                          cell.value = float(str(cell.value).replace(",", "").replace("₱", "").replace("$", ""))
+                          cell.number_format = "#,##0.00"
+                          cell.alignment = Alignment(horizontal="right", vertical="top")
+                      except ValueError:
+                          pass
+                  val_len = len(str(cell.value or ""))
+                  if val_len > max_len:
+                      max_len = val_len
+
+          ws.column_dimensions[col_letter].width = min(max_len + 5, 45)
+      ws.row_dimensions.height = 25
+
+  col_dl1, col_dl2 = st.columns(2)
+  with col_dl1:
+      st.download_button(
+          label=f"Download Final {plat} CSV (For Store Upload)",
+          data=csv_data,
+          file_name=f"{plat.lower()}_listings.csv",
+          mime="text/csv",
+          type="primary",
+          use_container_width=True
+      )
+  with col_dl2:
+      st.download_button(
+          label=f"Download Formatted {plat} Excel (Client Ready)",
+          data=excel_buffer.getvalue(),
+          file_name=f"{plat.lower()}_listings_formatted.xlsx",
+          mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          use_container_width=True
+      )
+
 
