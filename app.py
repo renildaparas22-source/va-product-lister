@@ -6,8 +6,8 @@ import streamlit as st
 st.set_page_config(page_title="VA Product Listing AI", layout="wide")
 st.title("AI Product Listing Generator for VAs")
 st.write(
-    "I-upload ang raw supplier CSV (kahit ilang columns) para gumawa ng"
-    " SEO-optimized Shopify o WooCommerce listings."
+    "I-upload ang raw supplier CSV para gumawa ng accurate at SEO-optimized"
+    " Shopify o WooCommerce listings."
 )
 
 api_key = st.secrets.get("GEMINI_API_KEY", "")
@@ -31,7 +31,6 @@ sample_df = pd.DataFrame({
     "price": ["799.00"],
     "image_url": ["https://example.com"],
     "SKU": ["EB-53-BLK"],
-    "Vendor": ["TechSupplier"],
 })
 st.download_button(
     label="Download Sample Input CSV Template",
@@ -68,16 +67,13 @@ if uploaded_file and api_key:
     )
 
   keep_extra = st.checkbox(
-      "Isama ang lahat ng iba pang columns sa output CSV (hal. SKU, Category,"
-      " Weight, Variants)",
-      value=True,
+      "Isama ang lahat ng iba pang columns sa output CSV", value=True
   )
 
   if st.button("Generate SEO Listings"):
     client = genai.Client(api_key=api_key)
     results = []
     progress = st.progress(0)
-
     mapped_cols = {title_col, specs_col, price_col, img_col}
 
     for idx, row in df.iterrows():
@@ -85,13 +81,17 @@ if uploaded_file and api_key:
       raw_s = str(row.get(specs_col, ""))
 
       prompt = f"""
-            Gumawa ng e-commerce product listing mula sa data na ito:
+            Gumawa ng accurate at SEO-friendly e-commerce product listing mula LAMANG sa facts na ito:
             Product: {raw_t}
             Specs: {raw_s}
             
+            STRICT RULES:
+            - HUWAG mag-imbento ng features, specs, dimensions, o warranty na hindi nabanggit sa itaas.
+            - Panatilihing factual at malinaw ang pagsulat.
+            
             Ibalik ang sagot bilang valid JSON na may keys:
-            "title" (SEO friendly title),
-            "description_html" (HTML formatted description na may <p> at <ul> bullet points),
+            "title" (clean SEO title),
+            "description_html" (HTML formatted description na may <p> at <ul> bullet points base lamang sa specs),
             "tags" (comma-separated SEO tags)
             """
       try:
@@ -101,7 +101,7 @@ if uploaded_file and api_key:
             config={"response_mime_type": "application/json"},
         )
         ai_data = json.loads(response.text)
-      except Exception as e:
+      except Exception:
         ai_data = {
             "title": raw_t,
             "description_html": f"<p>{raw_s}</p>",
@@ -135,7 +135,6 @@ if uploaded_file and api_key:
             "Images": img_val,
         }
 
-      # Isama ang lahat ng iba pang columns mula sa original CSV ng VA
       if keep_extra:
         for c in cols:
           if c not in mapped_cols and c not in item:
@@ -144,14 +143,23 @@ if uploaded_file and api_key:
       results.append(item)
       progress.progress((idx + 1) / len(df))
 
-    out_df = pd.DataFrame(results)
-    st.success("Tapos na ang pag-generate! Naisama rin ang extra columns mo.")
-    st.dataframe(out_df)
+    st.session_state["generated_df"] = pd.DataFrame(results)
+    st.session_state["export_platform"] = platform
 
-    csv_data = out_df.to_csv(index=False).encode("utf-8")
-    st.download_button(
-        label=f"Download {platform} Ready CSV",
-        data=csv_data,
-        file_name=f"{platform.lower()}_listings.csv",
-        mime="text/csv",
-    )
+if "generated_df" in st.session_state:
+  st.subheader(
+      "3. I-review o I-edit ang Generated Listings (Double-click sa cell para"
+      " mag-edit)"
+  )
+  edited_df = st.data_editor(
+      st.session_state["generated_df"], num_rows="dynamic"
+  )
+
+  plat = st.session_state["export_platform"]
+  csv_data = edited_df.to_csv(index=False).encode("utf-8")
+  st.download_button(
+      label=f"Download Final {plat} CSV",
+      data=csv_data,
+      file_name=f"{plat.lower()}_listings.csv",
+      mime="text/csv",
+  )
