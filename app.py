@@ -29,7 +29,8 @@ if not api_key:
   st.error("Walang nakitang GEMINI_API_KEY sa Streamlit Secrets. Kontakin ang admin.")
   st.stop()
 
-st.success(f"Access granted! Welcome ({user_code.strip()}).")
+st.success("Access granted! Welcome to VA Product Lister.")
+
 
 # --- 2. ALL-IN-ONE SETTINGS SA UI ---
 col_set1, col_set2 = st.columns(2)
