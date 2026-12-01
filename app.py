@@ -6,15 +6,13 @@ import streamlit as st
 st.set_page_config(page_title="VA Product Listing AI", layout="wide")
 st.title("AI Product Listing Generator for VAs")
 st.write(
-    "I-upload ang raw supplier CSV para gumawa ng ready-to-import Shopify o"
-    " WooCommerce listings."
+    "I-upload ang raw supplier CSV (kahit ilang columns) para gumawa ng"
+    " SEO-optimized Shopify o WooCommerce listings."
 )
 
-# Kunin ang nakatagong API key at password mula sa Streamlit Secrets
 api_key = st.secrets.get("GEMINI_API_KEY", "")
 correct_password = st.secrets.get("VA_PASSWORD", "")
 
-# Password check para sa mga VA
 user_password = st.text_input("Ilagay ang iyong VA Access Code:", type="password")
 
 if not user_password:
@@ -32,6 +30,8 @@ sample_df = pd.DataFrame({
     "raw_specs": ["Noise cancelling, 24hr battery, waterproof IPX5, black"],
     "price": ["799.00"],
     "image_url": ["https://example.com"],
+    "SKU": ["EB-53-BLK"],
+    "Vendor": ["TechSupplier"],
 })
 st.download_button(
     label="Download Sample Input CSV Template",
@@ -46,19 +46,48 @@ uploaded_file = st.file_uploader(
 
 if uploaded_file and api_key:
   df = pd.read_csv(uploaded_file)
-  st.subheader("Preview ng Raw Data")
+  st.subheader("1. Preview ng Uploaded CSV")
   st.dataframe(df.head())
+
+  cols = list(df.columns)
+  st.subheader("2. Piliin ang Katumbas na Columns sa File Mo")
+  col1, col2 = st.columns(2)
+  with col1:
+    title_col = st.selectbox("Column para sa Product Name / Title:", cols)
+    specs_col = st.selectbox(
+        "Column para sa Specs / Raw Description:",
+        cols,
+        index=min(1, len(cols) - 1),
+    )
+  with col2:
+    price_col = st.selectbox(
+        "Column para sa Price (Optional):", ["(None)"] + cols
+    )
+    img_col = st.selectbox(
+        "Column para sa Image URL (Optional):", ["(None)"] + cols
+    )
+
+  keep_extra = st.checkbox(
+      "Isama ang lahat ng iba pang columns sa output CSV (hal. SKU, Category,"
+      " Weight, Variants)",
+      value=True,
+  )
 
   if st.button("Generate SEO Listings"):
     client = genai.Client(api_key=api_key)
     results = []
     progress = st.progress(0)
 
+    mapped_cols = {title_col, specs_col, price_col, img_col}
+
     for idx, row in df.iterrows():
+      raw_t = str(row.get(title_col, ""))
+      raw_s = str(row.get(specs_col, ""))
+
       prompt = f"""
             Gumawa ng e-commerce product listing mula sa data na ito:
-            Product: {row.get('raw_title', '')}
-            Specs: {row.get('raw_specs', '')}
+            Product: {raw_t}
+            Specs: {raw_s}
             
             Ibalik ang sagot bilang valid JSON na may keys:
             "title" (SEO friendly title),
@@ -74,13 +103,16 @@ if uploaded_file and api_key:
         ai_data = json.loads(response.text)
       except Exception as e:
         ai_data = {
-            "title": row.get("raw_title", ""),
-            "description_html": f"<p>{row.get('raw_specs', '')}</p>",
+            "title": raw_t,
+            "description_html": f"<p>{raw_s}</p>",
             "tags": "",
         }
 
+      price_val = row.get(price_col, "") if price_col != "(None)" else ""
+      img_val = row.get(img_col, "") if img_col != "(None)" else ""
+
       if platform == "Shopify":
-        results.append({
+        item = {
             "Handle": (
                 ai_data["title"]
                 .lower()
@@ -91,22 +123,29 @@ if uploaded_file and api_key:
             "Body (HTML)": ai_data["description_html"],
             "Tags": ai_data["tags"],
             "Published": "TRUE",
-            "Variant Price": row.get("price", ""),
-            "Image Src": row.get("image_url", ""),
-        })
+            "Variant Price": price_val,
+            "Image Src": img_val,
+        }
       else:
-        results.append({
+        item = {
             "Name": ai_data["title"],
             "Description": ai_data["description_html"],
             "Tags": ai_data["tags"],
-            "Regular price": row.get("price", ""),
-            "Images": row.get("image_url", ""),
-        })
+            "Regular price": price_val,
+            "Images": img_val,
+        }
 
+      # Isama ang lahat ng iba pang columns mula sa original CSV ng VA
+      if keep_extra:
+        for c in cols:
+          if c not in mapped_cols and c not in item:
+            item[c] = row.get(c, "")
+
+      results.append(item)
       progress.progress((idx + 1) / len(df))
 
     out_df = pd.DataFrame(results)
-    st.success("Tapos na ang pag-generate! Pwede mo nang i-download.")
+    st.success("Tapos na ang pag-generate! Naisama rin ang extra columns mo.")
     st.dataframe(out_df)
 
     csv_data = out_df.to_csv(index=False).encode("utf-8")
