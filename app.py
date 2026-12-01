@@ -82,6 +82,7 @@ if uploaded_file and api_key:
     status_text = st.empty()
     mapped_cols = {title_col, specs_col, price_col, img_col}
     cache = {}
+    models_to_try = ["gemini-3.8-flash", "gemini-3.8-flash-lite"]
 
     for idx, row in df.iterrows():
       raw_t = str(row.get(title_col, ""))
@@ -111,10 +112,11 @@ if uploaded_file and api_key:
                 "seo_description" (Google meta description, max 155 characters)
                 """
         ai_data = None
-        for attempt in range(3):
+        for attempt in range(4):
+          current_model = models_to_try[attempt % len(models_to_try)]
           try:
             response = client.models.generate_content(
-                model="gemini-3.8-flash",
+                model=current_model,
                 contents=prompt,
                 config={"response_mime_type": "application/json"},
             )
@@ -123,8 +125,14 @@ if uploaded_file and api_key:
             time.sleep(1.5)
             break
           except Exception as e:
-            if "429" in str(e) or "quota" in str(e).lower():
-              time.sleep(10)
+            err_msg = str(e)
+            if (
+                "503" in err_msg
+                or "429" in err_msg
+                or "overloaded" in err_msg.lower()
+                or "quota" in err_msg.lower()
+            ):
+              time.sleep(5 * (attempt + 1))
             else:
               st.warning(f"Row {idx + 1} API notice: {e}")
               break
