@@ -31,19 +31,15 @@ if not api_key:
 st.success(f"Access granted! Welcome ({user_code.strip()}).")
 
 # --- 2. ALL-IN-ONE SETTINGS SA UI ---
-col_set1, col_set2, col_set3 = st.columns(3)
+col_set1, col_set2 = st.columns(2)
 with col_set1:
-  platform = st.selectbox("1. Export Format:", ["Shopify", "WooCommerce"])
+    platform = st.selectbox("1. Export Format:", ["Shopify", "WooCommerce"])
 with col_set2:
-  api_tier = st.selectbox(
-      "2. API Speed / Plan:",
-      ["Free Tier (Fast Batch - 30 Products/Wave)", "Paid / Pay-as-you-go (Turbo Batch - 80 Products/Wave)"],
-  )
-with col_set3:
-  output_lang = st.selectbox("3. Listing Language:", ["English (Standard E-commerce)", "Taglish (PH Market)"])
+    output_lang = st.selectbox("2. Listing Language:", ["English (Standard E-commerce)", "Taglish (PH Market)"])
 
 BATCH_SIZE = 10
-max_workers = 8 if "Paid" in api_tier else 3
+max_workers = 3
+
 
 sample_df = pd.DataFrame({
     "raw_title": ["Wireless Earbuds BT 5.3"],
