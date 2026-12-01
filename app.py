@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="VA Product Listing AI", layout="wide")
-st.title("AI Product Listing Generator for VAs")
+st.title("Product Listing Generator for VAs")
 st.write("I-upload ang raw supplier CSV para gumawa ng accurate at SEO-optimized Shopify o WooCommerce listings.")
 
 # --- 1. ACCESS & API CONFIGURATION ---
