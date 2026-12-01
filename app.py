@@ -262,11 +262,12 @@ if "generated_df" in st.session_state:
   plat = st.session_state["export_platform"]
   csv_data = edited_df.to_csv(index=False).encode("utf-8")
 
-  # Create Formatted Excel (.xlsx)
+   # Create Formatted Excel (.xlsx) - ALL COLUMNS INCLUDED
   excel_buffer = io.BytesIO()
   with pd.ExcelWriter(excel_buffer, engine="openpyxl") as writer:
       edited_df.to_excel(writer, index=False, sheet_name="Product Listings")
       ws = writer.sheets["Product Listings"]
+      ws.freeze_panes = "A2"
 
       from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
       header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
@@ -304,8 +305,9 @@ if "generated_df" in st.session_state:
                   if val_len > max_len:
                       max_len = val_len
 
-          ws.column_dimensions[col_letter].width = min(max_len + 5, 45)
-      ws.row_dimensions.height = 25
+          ws.column_dimensions[col_letter].width = min(max_len + 5, 35)
+      ws.row_dimensions.height = 28
+
 
   col_dl1, col_dl2 = st.columns(2)
   with col_dl1:
