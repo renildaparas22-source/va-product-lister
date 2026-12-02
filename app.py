@@ -7,7 +7,7 @@ from google import genai
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="VA All-in-One AI Suite", layout="wide")
+st.set_page_config(page_title="VA All-in-One Suite", layout="wide")
 
 col_top1, col_top2 = st.columns([3, 1])
 with col_top1:
