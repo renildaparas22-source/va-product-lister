@@ -560,10 +560,11 @@ with tab2:
                 removed_cnt = before_cnt - len(clean_df)
                 if removed_cnt > 0:
                     st.info(f"🧹 Removed {removed_cnt} duplicate row(s)." if is_en else f"🧹 Tinanggal ang {removed_cnt} duplicate row(s).")
-st.session_state["de_cleaned_data"] = clean_df
-st.session_state["de_cat_name"] = selected_category
-status_de.empty()
-st.success(f"✅ Completed in {round(time.time() - start_de, 1)}s! ({len(clean_df)} clean records ready)" if is_en else f"✅ Tapos na sa loob ng {round(time.time() - start_de, 1)}s! ({len(clean_df)} malinis na records)")
+            st.session_state["de_cleaned_data"] = clean_df
+            st.session_state["de_cat_name"] = selected_category
+            status_de.empty()
+            st.success(f"✅ Completed in {round(time.time() - start_de, 1)}s! ({len(clean_df)} clean records ready)" if is_en else f"✅ Tapos na sa loob ng {round(time.time() - start_de, 1)}s! ({len(clean_df)} malinis na records)")
+
     if "de_cleaned_data" in st.session_state:
         st.subheader("3. Review or Edit Before Downloading (Optional)" if is_en else "3. I-review o I-edit Bago I-download (Optional)")
         st.caption("Double-click any cell below if you need to make quick manual edits." if is_en else "Pwede mong i-double click ang kahit anong cell sa ibaba kung may gusto kang itama.")
@@ -579,7 +580,7 @@ st.success(f"✅ Completed in {round(time.time() - start_de, 1)}s! ({len(clean_d
 
         col_dl1, col_dl2 = st.columns(2)
         with col_dl1:
-             st.download_button(
+            st.download_button(
                 label="📊 Download Client-Ready Excel (.xlsx)",
                 data=to_formatted_excel(edited_de_df, sheet_title=clean_cat_name),
                 file_name=f"{safe_prefix}_Client_Ready.xlsx",
