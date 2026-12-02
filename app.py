@@ -133,9 +133,10 @@ def to_formatted_excel(df, sheet_title="Client Ready Data"):
             worksheet.set_column(i, i, col_width)
 
     return output.getvalue()
-tab1, tab2 = st.tabs([
+tab1, tab2, tab3 = st.tabs([
     "🛒 Tool 1: VA Product Lister",
     "🗂️ Tool 2: Data Entry & Lead Gen Mapper",
+    "✉️ Tool 3: AI Email Responder",
 ])
 
 
@@ -597,3 +598,95 @@ with tab2:
                 use_container_width=True,
                 key="dl_de_csv",
             )
+
+with tab3:
+    st.subheader("✉️ AI Email Responder & Inbox Assistant")
+    st.write("Paste a received client or customer email below, choose your desired tone, and get 3 ready-to-send reply suggestions." if is_en else "I-paste ang natanggap na email sa ibaba, pumili ng tono, at makakuha ng 3 ready-to-send reply suggestions.")
+
+    col_em1, col_em2 = st.columns(2)
+    with col_em1:
+        email_tone = st.selectbox(
+            "1. Select Reply Tone:" if is_en else "1. Piliin ang Tono ng Reply:",
+            [
+                "Professional & Polite (Standard Business)",
+                "Empathetic & Apologetic (Customer Support / Complaints)",
+                "Friendly & Warm (Client Relationship)",
+                "Direct & Concise (Short & Executive)",
+                "Persuasive & Sales-Oriented (Lead Follow-up)",
+            ],
+            key="em_tone",
+        )
+    with col_em2:
+        reply_lang = st.selectbox(
+            "2. Reply Language:" if is_en else "2. Wika ng Reply:",
+            ["English (Professional)", "Taglish (PH Customer Support)"],
+            index=0,
+            key="em_lang",
+        )
+
+    received_email = st.text_area(
+        "3. Paste the Received Email Here:" if is_en else "3. I-paste Dito ang Natanggap na Email:",
+        height=180,
+        placeholder="Example: Hi, I ordered a wireless earbuds last week (Order #1045) and haven't received a tracking number yet. Can you check on this? Thanks, Sarah",
+        key="em_input",
+    )
+
+    key_points = st.text_input(
+        "4. Key Facts / Instructions to Include (Optional):" if is_en else "4. Mga Detalyeng Gustong Isama sa Sagot (Optional):",
+        placeholder="Example: Order #1045 was shipped today via J&T, tracking is JT998877, arrives in 2-3 days.",
+        key="em_notes",
+    )
+
+    if st.button("✨ Generate Reply Suggestions" if is_en else "✨ Gumawa ng Reply Suggestions", type="primary", key="btn_em"):
+        if not received_email.strip():
+            st.warning("Please paste the received email first." if is_en else "Pakilagay muna ang natanggap na email.")
+        else:
+            with st.spinner("Drafting 3 professional reply options..." if is_en else "Gumagawa ng 3 reply options..."):
+                client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+                models_to_try = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
+
+                prompt = (
+                    "You are an expert Executive Virtual Assistant and Customer Support Specialist.\n"
+                    "Read the received email below and generate 3 distinct, ready-to-send email reply suggestions.\n"
+                    f"Tone: {email_tone}\n"
+                    f"Language: {reply_lang}\n"
+                    f"Key Facts/Instructions to include: {key_points if key_points.strip() else 'None specified - respond appropriately based on context.'}\n"
+                    f"RECEIVED EMAIL:\n{received_email}\n\n"
+                    "STRICT RULES:\n"
+                    "- Do NOT invent order numbers, prices, dates, or policies not mentioned in the input or key facts.\n"
+                    "- Use placeholders like [Your Name] or [Company Name] where appropriate.\n"
+                    '- Return ONLY a VALID JSON ARRAY of 3 objects, each with keys: "option_title" (e.g., "Option 1: Standard Polite Reply"), "subject" (suggested email subject line), and "body" (complete formatted email reply with greeting and sign-off).'
+                )
+
+                suggestions = None
+                last_err = ""
+                for attempt in range(4):
+                    current_model = models_to_try[attempt % len(models_to_try)]
+                    try:
+                        response = client.models.generate_content(
+                            model=current_model,
+                            contents=prompt,
+                            config={"response_mime_type": "application/json"},
+                        )
+                        data = parse_ai_json(response.text)
+                        if isinstance(data, list) and len(data) > 0:
+                            suggestions = data
+                            break
+                    except BaseException as err:
+                        last_err = str(err)
+                        if any(k in last_err.lower() for k in ["429", "503", "quota", "overloaded"]):
+                            time.sleep(2.5 * (attempt + 1))
+                        elif "404" in last_err:
+                            continue
+                        else:
+                            time.sleep(0.5)
+
+                if suggestions:
+                    st.success("✅ Here are 3 ready-to-send reply options! Click the copy icon on the top-right of any box." if is_en else "✅ Narito ang 3 reply options! I-click ang copy icon sa kanang itaas ng box.")
+                    for idx, item in enumerate(suggestions):
+                        st.markdown(f"### {item.get('option_title', f'Option {idx + 1}')}")
+                        full_email_text = f"Subject: {item.get('subject', 'Re: Your Inquiry')}\n\n{item.get('body', '')}"
+                        st.code(full_email_text, language="text")
+                else:
+                    st.error(f"Could not generate replies right now: {last_err}")
+
