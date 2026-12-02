@@ -11,7 +11,7 @@ st.set_page_config(page_title="VA All-in-One Suite", layout="wide")
 
 col_top1, col_top2 = st.columns([3, 1])
 with col_top1:
-    st.title("VA All-in-One AI Suite")
+    st.title("VA All-in-One Suite")
 with col_top2:
     ui_lang = st.selectbox(
         "Interface Language:",
