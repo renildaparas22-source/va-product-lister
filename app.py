@@ -564,33 +564,35 @@ st.session_state["de_cleaned_data"] = clean_df
 st.session_state["de_cat_name"] = selected_category
 status_de.empty()
 st.success(f"✅ Completed in {round(time.time() - start_de, 1)}s! ({len(clean_df)} clean records ready)" if is_en else f"✅ Tapos na sa loob ng {round(time.time() - start_de, 1)}s! ({len(clean_df)} malinis na records)")
-if "de_cleaned_data" in st.session_state:
-st.subheader("3. Review or Edit Before Downloading (Optional)" if is_en else "3. I-review o I-edit Bago I-download (Optional)")
-st.caption("Double-click any cell below if you need to make quick manual edits." if is_en else "Pwede mong i-double click ang kahit anong cell sa ibaba kung may gusto kang itama.")
-edited_de_df = st.data_editor(
-st.session_state["de_cleaned_data"],
-use_container_width=True,
-num_rows="dynamic",
-key="de_editor",
-)
-clean_cat_name = st.session_state["de_cat_name"].split(".", 1)[-1].strip()
-safe_prefix = "".join(c for c in clean_cat_name if c.isalnum() or c in (" ", "")).replace(" ", "")
-col_dl1, col_dl2 = st.columns(2)
-with col_dl1:
-st.download_button(
-label="📊 Download Client-Ready Excel (.xlsx)",
-data=to_formatted_excel(edited_de_df, sheet_title=clean_cat_name),
-file_name=f"{safe_prefix}_Client_Ready.xlsx",
-mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-use_container_width=True,
-key="dl_de_xlsx",
-)
-with col_dl2:
-st.download_button(
-label="📁 Download Clean CSV (.csv)",
-data=edited_de_df.to_csv(index=False).encode("utf-8-sig"),
-file_name=f"{safe_prefix}_Clean.csv",
-mime="text/csv",
-use_container_width=True,
-key="dl_de_csv",
-)
+    if "de_cleaned_data" in st.session_state:
+        st.subheader("3. Review or Edit Before Downloading (Optional)" if is_en else "3. I-review o I-edit Bago I-download (Optional)")
+        st.caption("Double-click any cell below if you need to make quick manual edits." if is_en else "Pwede mong i-double click ang kahit anong cell sa ibaba kung may gusto kang itama.")
+        edited_de_df = st.data_editor(
+            st.session_state["de_cleaned_data"],
+            use_container_width=True,
+            num_rows="dynamic",
+            key="de_editor",
+        )
+
+        clean_cat_name = st.session_state["de_cat_name"].split(".", 1)[-1].strip()
+        safe_prefix = "".join(c for c in clean_cat_name if c.isalnum() or c in (" ", "_")).replace(" ", "_")
+
+        col_dl1, col_dl2 = st.columns(2)
+        with col_dl1:
+            st.download_button(
+                label="📊 Download Client-Ready Excel (.xlsx)",
+                data=to_formatted_excel(edited_de_df, sheet_title=clean_cat_name),
+                file_name=f"{safe_prefix}_Client_Ready.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="dl_de_xlsx",
+            )
+        with col_dl2:
+            st.download_button(
+                label="📁 Download Clean CSV (.csv)",
+                data=edited_de_df.to_csv(index=False).encode("utf-8-sig"),
+                file_name=f"{safe_prefix}_Clean.csv",
+                mime="text/csv",
+                use_container_width=True,
+                key="dl_de_csv",
+            )
