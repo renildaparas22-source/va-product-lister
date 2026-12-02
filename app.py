@@ -332,15 +332,15 @@ file_name=f"{platform.lower()}_ready_listings.xlsx",
 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 use_container_width=True,
 )
-with col_d2:
-st.download_button(
-label=f"📁 Download Import CSV ({platform})",
-data=out_df.to_csv(index=False).encode("utf-8-sig"),
-file_name=f"{platform.lower()}_import_listings.csv",
-mime="text/csv",
-use_container_width=True,
-)
-```python
+ with col_d2:
+                st.download_button(
+                    label=f"📁 Download Import CSV ({platform})",
+                    data=out_df.to_csv(index=False).encode("utf-8-sig"),
+                    file_name=f"{platform.lower()}_import_listings.csv",
+                    mime="text/csv",
+                    use_container_width=True,
+                )
+
 with tab2:
     st.subheader("🗂️ Data Entry & Lead Generation Mapper")
     st.write("Upload unorganized CSV or Excel files (even if names, addresses, and phone numbers are mixed together), select a template, and let AI structure and format them into a client-ready spreadsheet." if is_en else "Mag-upload ng magulong file (kahit halo-halo ang pangalan, address, at phone sa iisang cell), pumili ng template, at ifo-format ito ng AI nang Client-Ready.")
