@@ -133,8 +133,6 @@ def to_formatted_excel(df, sheet_title="Client Ready Data"):
             worksheet.set_column(i, i, col_width)
 
     return output.getvalue()
-
-
 tab1, tab2 = st.tabs([
     "🛒 Tool 1: VA Product Lister",
     "🗂️ Tool 2: Data Entry & Lead Gen Mapper",
@@ -239,4 +237,360 @@ with tab1:
                         if isinstance(data, list):
                             parsed_list = data
                             break
-                    except Exception as e:
+                    except BaseException as e:
+                        last_error = str(e)
+                        if any(k in last_error.lower() for k in ["429", "503", "quota", "overloaded"]):
+                            time.sleep(2.5 * (attempt + 1))
+                        elif "404" in last_error:
+                            continue
+                        else:
+                            time.sleep(0.5)
+
+                batch_results = {}
+                batch_errors = []
+
+                if parsed_list:
+                    returned_by_id = {item.get("id"): item for item in parsed_list if isinstance(item, dict) and "id" in item}
+                    for local_id, (c_key, raw_t, raw_s) in id_map.items():
+                        if local_id in returned_by_id and "title" in returned_by_id[local_id]:
+                            batch_results[c_key] = returned_by_id[local_id]
+                        else:
+                            batch_results[c_key] = build_fallback(raw_t, raw_s)
+                            batch_errors.append(f"{raw_t[:30]}: Missing item in batch response")
+                else:
+                    for local_id, (c_key, raw_t, raw_s) in id_map.items():
+                        batch_results[c_key] = build_fallback(raw_t, raw_s)
+                        batch_errors.append(f"{raw_t[:30]}: {last_error}")
+
+                return batch_results, batch_errors, len(batch_items)
+
+            cache = {}
+            fallback_logs = []
+            total_unique = len(unique_list)
+            completed_items = 0
+
+            status_text.text(f"Processing {total_unique} unique products in {len(batches)} batches...")
+
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futures = [executor.submit(process_prod_batch, b) for b in batches]
+                for future in as_completed(futures):
+                    b_res, b_err, count = future.result()
+                    cache.update(b_res)
+                    fallback_logs.extend(b_err)
+                    completed_items += count
+                    status_text.text(f"Generated {min(completed_items, total_unique)} of {total_unique} unique products...")
+                    progress.progress(min(completed_items / max(total_unique, 1), 1.0))
+
+            results = []
+            for _, row in df.iterrows():
+                raw_t = str(row.get(title_col, "")).strip()
+                raw_s = str(row.get(specs_col, "")).strip()
+                ai_data = cache[f"{raw_t}||{raw_s}"]
+                price_val = row.get(price_col, "") if price_col != "(None)" else ""
+                img_val = row.get(img_col, "") if img_col != "(None)" else ""
+
+                if platform == "Shopify":
+                    item = {
+                        "Handle": make_clean_handle(ai_data["title"]),
+                        "Title": ai_data["title"],
+                        "Body (HTML)": ai_data["description_html"],
+                        "Tags": ai_data["tags"],
+                        "SEO Title": str(ai_data.get("seo_title", ai_data["title"]))[:60],
+                        "SEO Description": str(ai_data.get("seo_description", ""))[:155],
+                        "Variant Price": price_val,
+                        "Image Src": img_val,
+                    }
+                else:
+                    item = {
+                        "Name": ai_data["title"],
+                        "Description": ai_data["description_html"],
+                        "Short description": str(ai_data.get("seo_description", ""))[:155],
+                        "Tags": ai_data["tags"],
+                        "Regular price": price_val,
+                        "Images": img_val,
+                    }
+
+                if keep_extra:
+                    for c in cols:
+                        if c not in mapped_cols and c not in item:
+                            item[c] = row.get(c, "")
+
+                results.append(item)
+
+            out_df = pd.DataFrame(results)
+            elapsed = round(time.time() - start_time, 1)
+            status_text.empty()
+            st.success(f"Completed in {elapsed}s! ({len(out_df)} listings ready)" if is_en else f"Tapos na sa loob ng {elapsed}s! ({len(out_df)} listings)")
+            st.dataframe(out_df.head(10), use_container_width=True)
+
+            col_d1, col_d2 = st.columns(2)
+            with col_d1:
+                st.download_button(
+                    label=f"📊 Download Formatted Excel ({platform})",
+                    data=to_formatted_excel(out_df, sheet_title=f"{platform} Listings"),
+file_name=f"{platform.lower()}_ready_listings.xlsx",
+mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+use_container_width=True,
+)
+with col_d2:
+st.download_button(
+label=f"📁 Download Import CSV ({platform})",
+data=out_df.to_csv(index=False).encode("utf-8-sig"),
+file_name=f"{platform.lower()}_import_listings.csv",
+mime="text/csv",
+use_container_width=True,
+)
+```python
+with tab2:
+    st.subheader("🗂️ Data Entry & Lead Generation Mapper")
+    st.write("Upload unorganized CSV or Excel files (even if names, addresses, and phone numbers are mixed together), select a template, and let AI structure and format them into a client-ready spreadsheet." if is_en else "Mag-upload ng magulong file (kahit halo-halo ang pangalan, address, at phone sa iisang cell), pumili ng template, at ifo-format ito ng AI nang Client-Ready.")
+
+    CATEGORY_TEMPLATES = {
+        "1. Personal Information (Basic Contacts)": [
+            "Full Name",
+            "First Name",
+            "Last Name",
+            "Phone Number",
+            "Email Address",
+            "Street Address",
+            "Barangay / District",
+            "City / Province",
+            "Zip Code",
+            "Country",
+        ],
+        "2. B2B / Business Lead Generation": [
+            "Company Name",
+            "Contact Person",
+            "Job Title / Position",
+            "Business Email",
+            "Direct Phone / Mobile",
+            "Company Website",
+            "LinkedIn URL",
+            "Industry / Niche",
+            "Company Size",
+            "City / Country",
+        ],
+        "3. Real Estate & Property Leads": [
+            "Owner / Agent Name",
+            "Role (Owner/Agent/Broker)",
+            "Property Address",
+            "City / State",
+            "Zip Code",
+            "Phone Number",
+            "Email Address",
+            "Property Type",
+            "Bedrooms / Bathrooms",
+            "Asking Price / Estimated Value",
+            "Listing Link / Notes",
+        ],
+        "4. Influencer & Social Media Creators": [
+            "Creator / Brand Name",
+            "Handle / Username",
+            "Primary Platform",
+            "Profile URL",
+            "Secondary Social Link",
+            "Followers / Subscribers Count",
+            "Engagement / Niche",
+            "Contact Email",
+            "Location / Country",
+        ],
+        "5. E-commerce / Suppliers & Wholesale Leads": [
+            "Supplier / Store Name",
+            "Contact Person",
+            "Product Category / Niche",
+            "Website / Store URL",
+            "Email Address",
+            "Phone / WhatsApp / Viber",
+            "Minimum Order Quantity (MOQ)",
+            "Location / Country",
+            "Notes",
+        ],
+        "6. Local Businesses / Clinics / Restaurants": [
+            "Business Name",
+            "Category / Specialty",
+            "Complete Address",
+            "City / Area",
+            "Phone Number",
+            "Email Address",
+            "Website / FB Page",
+            "Operating Hours",
+            "Rating / Reviews",
+        ],
+        "7. HR / Job Applicants & Recruitment": [
+            "Applicant Full Name",
+            "Desired Position / Role",
+            "Phone Number",
+            "Email Address",
+            "Current Address / City",
+            "Years of Experience",
+            "Key Skills",
+            "Portfolio / LinkedIn / Resume Link",
+            "Application Status / Notes",
+        ],
+        "8. Event / Webinar Attendees & RSVPs": [
+            "Attendee Name",
+            "Email Address",
+            "Phone Number",
+            "Company / Organization",
+            "Job Title",
+            "Ticket Type / Tier",
+            "Registration Date",
+            "Dietary / Special Notes",
+        ],
+        "9. Custom Template (Enter your own columns)": [],
+    }
+
+    col_de1, col_de2 = st.columns([2, 1])
+    with col_de1:
+        selected_category = st.selectbox(
+            "1. Select Lead Gen / Data Entry Template:" if is_en else "1. Piliin ang Lead Gen / Data Entry Template:",
+            options=list(CATEGORY_TEMPLATES.keys()),
+            key="de_cat",
+        )
+    with col_de2:
+        remove_duplicates = st.checkbox("Auto-remove Duplicate Rows", value=True, key="de_dedup")
+
+    if selected_category == "9. Custom Template (Enter your own columns)":
+        custom_cols_input = st.text_input(
+            "Enter exact column names (separated by commas):" if is_en else "I-type ang mga eksaktong column names (paghiwalayin ng comma):",
+            placeholder="Example: Business Name, Owner Name, Mobile Number, Website, City, Notes",
+            key="de_custom_cols",
+        )
+        target_columns = [c.strip() for c in custom_cols_input.split(",") if c.strip()]
+    else:
+        target_columns = CATEGORY_TEMPLATES[selected_category]
+
+    if target_columns:
+        st.info(f"**Target Columns ({len(target_columns)}):** {'  |  '.join(target_columns)}")
+
+    de_file = st.file_uploader("2. Upload Raw Data File (.csv or .xlsx)" if is_en else "2. Mag-upload ng Magulong File (.csv o .xlsx)", type=["csv", "xlsx"], key="up_de")
+
+    if de_file and target_columns:
+        if de_file.name.endswith(".csv"):
+            raw_df = pd.read_csv(de_file, dtype=str).fillna("")
+        else:
+            raw_df = pd.read_excel(de_file, dtype=str).fillna("")
+
+        raw_df = raw_df[raw_df.apply(lambda r: r.str.strip().any(), axis=1)].reset_index(drop=True)
+
+        with st.expander(f"👀 Preview Raw File ({len(raw_df)} total rows)" if is_en else f"👀 Preview ng Magulong File ({len(raw_df)} total rows)"):
+            st.dataframe(raw_df.head(5), use_container_width=True)
+
+        if st.button("🚀 Start AI Mapping & Formatting" if is_en else "🚀 Simulan ang AI Mapping & Formatting", type="primary", key="btn_de"):
+            start_de = time.time()
+            client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+            DE_BATCH_SIZE = 20
+            de_workers = 3
+            models_to_try = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
+
+            total_rows = len(raw_df)
+            batches = [(i, raw_df.iloc[i : i + DE_BATCH_SIZE]) for i in range(0, total_rows, DE_BATCH_SIZE)]
+            progress_de = st.progress(0)
+            status_de = st.empty()
+
+            def process_de_batch(batch_tuple):
+                start_idx, b_df = batch_tuple
+                raw_text_rows = b_df.to_dict(orient="records")
+
+                prompt = (
+                    "You are an expert Data Entry and Lead Generation Specialist.\n"
+                    f"Analyze each row in the provided raw data and extract the information into these exact column keys: {json.dumps(target_columns)}\n"
+                    "Strict Rules:\n"
+                    "1. Return ONLY a valid JSON array (list of objects) where each object has the exact keys from the list above.\n"
+                    "2. If no information is found for a column, enter 'N/A'.\n"
+                    "3. Preserve leading zeros in phone numbers (e.g., '09171234567' or '+639171234567').\n"
+                    "4. Clean up extra spaces and unnecessary symbols, and apply proper Title Case for names and addresses.\n"
+                    "5. Ensure every input row has a corresponding output object in the exact same order.\n"
+                    f"Raw Data: {json.dumps(raw_text_rows, ensure_ascii=False)}"
+                )
+
+                parsed_list = None
+                for attempt in range(4):
+                    current_model = models_to_try[attempt % len(models_to_try)]
+                    try:
+                        response = client.models.generate_content(
+                            model=current_model,
+                            contents=prompt,
+                            config={"response_mime_type": "application/json"},
+                        )
+                        data = parse_ai_json(response.text)
+                        if isinstance(data, list):
+                            parsed_list = data
+                            break
+                    except BaseException as err:
+                        err_str = str(err).lower()
+                        if any(k in err_str for k in ["429", "503", "quota", "overloaded"]):
+                            time.sleep(2.5 * (attempt + 1))
+                        elif "404" in err_str:
+                            continue
+                        else:
+                            time.sleep(0.5)
+
+                if not parsed_list:
+                    parsed_list = [{col: "N/A" for col in target_columns} for _ in range(len(b_df))]
+
+                return start_idx, parsed_list, len(b_df)
+
+            batch_outputs = {}
+            completed_de = 0
+            status_de.text(f"Mapping and structuring {total_rows} rows...")
+
+            with ThreadPoolExecutor(max_workers=de_workers) as executor:
+                futures = [executor.submit(process_de_batch, b) for b in batches]
+                for future in as_completed(futures):
+                    s_idx, p_list, count = future.result()
+                    batch_outputs[s_idx] = p_list
+                    completed_de += count
+                    status_de.text(f"Mapped {min(completed_de, total_rows)} of {total_rows} rows...")
+                    progress_de.progress(min(completed_de / max(total_rows, 1), 1.0))
+
+            all_records = []
+            for s_idx in sorted(batch_outputs.keys()):
+                all_records.extend(batch_outputs[s_idx])
+
+            clean_df = pd.DataFrame(all_records)
+            for col in target_columns:
+                if col not in clean_df.columns:
+                    clean_df[col] = "N/A"
+            clean_df = clean_df[target_columns].fillna("N/A")
+
+            if remove_duplicates:
+                before_cnt = len(clean_df)
+                clean_df = clean_df.drop_duplicates().reset_index(drop=True)
+                removed_cnt = before_cnt - len(clean_df)
+                if removed_cnt > 0:
+                    st.info(f"🧹 Removed {removed_cnt} duplicate row(s)." if is_en else f"🧹 Tinanggal ang {removed_cnt} duplicate row(s).")
+st.session_state["de_cleaned_data"] = clean_df
+st.session_state["de_cat_name"] = selected_category
+status_de.empty()
+st.success(f"✅ Completed in {round(time.time() - start_de, 1)}s! ({len(clean_df)} clean records ready)" if is_en else f"✅ Tapos na sa loob ng {round(time.time() - start_de, 1)}s! ({len(clean_df)} malinis na records)")
+if "de_cleaned_data" in st.session_state:
+st.subheader("3. Review or Edit Before Downloading (Optional)" if is_en else "3. I-review o I-edit Bago I-download (Optional)")
+st.caption("Double-click any cell below if you need to make quick manual edits." if is_en else "Pwede mong i-double click ang kahit anong cell sa ibaba kung may gusto kang itama.")
+edited_de_df = st.data_editor(
+st.session_state["de_cleaned_data"],
+use_container_width=True,
+num_rows="dynamic",
+key="de_editor",
+)
+clean_cat_name = st.session_state["de_cat_name"].split(".", 1)[-1].strip()
+safe_prefix = "".join(c for c in clean_cat_name if c.isalnum() or c in (" ", "")).replace(" ", "")
+col_dl1, col_dl2 = st.columns(2)
+with col_dl1:
+st.download_button(
+label="📊 Download Client-Ready Excel (.xlsx)",
+data=to_formatted_excel(edited_de_df, sheet_title=clean_cat_name),
+file_name=f"{safe_prefix}_Client_Ready.xlsx",
+mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+use_container_width=True,
+key="dl_de_xlsx",
+)
+with col_dl2:
+st.download_button(
+label="📁 Download Clean CSV (.csv)",
+data=edited_de_df.to_csv(index=False).encode("utf-8-sig"),
+file_name=f"{safe_prefix}_Clean.csv",
+mime="text/csv",
+use_container_width=True,
+key="dl_de_csv",
+)
