@@ -46,7 +46,7 @@ if not api_key:
     st.error("GEMINI_API_KEY not found in Streamlit Secrets. Please contact the administrator." if is_en else "Walang nakitang GEMINI_API_KEY sa Streamlit Secrets. Kontakin ang admin.")
     st.stop()
 
-st.success("Access granted!")
+st.success("Welcome! Access granted!")
 
 
 def make_clean_handle(text):
