@@ -579,7 +579,7 @@ st.success(f"✅ Completed in {round(time.time() - start_de, 1)}s! ({len(clean_d
 
         col_dl1, col_dl2 = st.columns(2)
         with col_dl1:
-            st.download_button(
+             st.download_button(
                 label="📊 Download Client-Ready Excel (.xlsx)",
                 data=to_formatted_excel(edited_de_df, sheet_title=clean_cat_name),
                 file_name=f"{safe_prefix}_Client_Ready.xlsx",
