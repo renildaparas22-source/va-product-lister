@@ -240,7 +240,7 @@ with tab1:
                             parsed_list = data
                             break
                     except Exception as e:
-Use code with caution.
+
 last_error = str(e)
 if any(k in last_error.lower() for k in ["429", "503", "quota", "overloaded"]):
 time.sleep(2.5 * (attempt + 1))
