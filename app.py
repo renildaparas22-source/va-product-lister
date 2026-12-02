@@ -600,7 +600,7 @@ with tab2:
             )
 
 with tab3:
-    st.subheader("✉️ AI Email Responder & Inbox Assistant")
+    st.subheader("✉️ Email Responder & Inbox Assistant")
     st.write("Paste a received client or customer email below, choose your desired tone, and get 3 ready-to-send reply suggestions." if is_en else "I-paste ang natanggap na email sa ibaba, pumili ng tono, at makakuha ng 3 ready-to-send reply suggestions.")
 
     col_em1, col_em2 = st.columns(2)
