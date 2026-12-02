@@ -332,7 +332,7 @@ file_name=f"{platform.lower()}_ready_listings.xlsx",
 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 use_container_width=True,
 )
- with col_d2:
+            with col_d2:
                 st.download_button(
                     label=f"📁 Download Import CSV ({platform})",
                     data=out_df.to_csv(index=False).encode("utf-8-sig"),
