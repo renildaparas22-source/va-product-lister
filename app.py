@@ -7,11 +7,11 @@ from google import genai
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="VA All-in-One Suite", layout="wide")
+st.set_page_config(page_title="VA All-in-One E-Commerce Suite", layout="wide")
 
 col_top1, col_top2 = st.columns([3, 1])
 with col_top1:
-    st.title("VA All-in-One Suite")
+    st.title("VA All-in-One E-Commerce Suite")
 with col_top2:
     ui_lang = st.selectbox(
         "Interface Language:",
@@ -22,9 +22,9 @@ with col_top2:
 is_en = ui_lang == "English (Professional)"
 
 if is_en:
-    st.write("Select a tool below: E-commerce Product Listing or Data Entry & Lead Generation Mapping.")
+    st.write("Complete E-Commerce & General VA Workspace: Product Research, Product Listing, Order Fulfillment, Customer Helpdesk, and Data Entry.")
 else:
-    st.write("Pumili ng tool sa ibaba: E-commerce Product Listing o Data Entry & Lead Generation Mapping.")
+    st.write("Kumpletong E-Commerce & General VA Workspace: Product Research, Product Listing, Order Fulfillment, Customer Helpdesk, at Data Entry.")
 
 api_key = st.secrets.get("GEMINI_API_KEY", "")
 raw_codes = st.secrets.get("ALLOWED_CODES", "")
@@ -46,7 +46,7 @@ if not api_key:
     st.error("GEMINI_API_KEY not found in Streamlit Secrets. Please contact the administrator." if is_en else "Walang nakitang GEMINI_API_KEY sa Streamlit Secrets. Kontakin ang admin.")
     st.stop()
 
-st.success("Welcome! Access granted!")
+st.success("Welcome! Access granted!" if is_en else "Welcome! Bukas na ang lahat ng VA tools.")
 
 
 def make_clean_handle(text):
@@ -70,8 +70,6 @@ def build_fallback(raw_t, raw_s):
         "seo_title": raw_t.title()[:60],
         "seo_description": raw_s[:155],
     }
-
-
 def to_formatted_excel(df, sheet_title="Client Ready Data"):
     output = io.BytesIO()
     safe_sheet = "".join(c for c in sheet_title if c.isalnum() or c in (" ", "_"))[:30].strip()
@@ -127,20 +125,101 @@ def to_formatted_excel(df, sheet_title="Client Ready Data"):
                 val = str(df.iloc[row_num, col_num])
                 worksheet.write_string(row_num + 1, col_num, val, row_style)
 
-        for i, col in enumerate(df.columns):
-            max_len = max(int(df[col].astype(str).str.len().max()) if len(df) > 0 else 0, len(str(col))) + 5
+        for i in range(len(df.columns)):
+            col_series = df.iloc[:, i].astype(str)
+            max_len = max(int(col_series.str.len().max()) if len(df) > 0 else 0, len(str(df.columns[i]))) + 5
             col_width = min(max(max_len, 14), 45)
             worksheet.set_column(i, i, col_width)
 
     return output.getvalue()
-tab1, tab2, tab3 = st.tabs([
-    "🛒 Tool 1: VA Product Lister",
-    "🗂️ Tool 2: Data Entry & Lead Gen Mapper",
-    "✉️ Tool 3: AI Email Responder",
+
+
+tab_research, tab_lister, tab_fulfill, tab_helpdesk, tab_data = st.tabs([
+    "🔍 1. Product Research",
+    "🛒 2. Product Lister",
+    "📦 3. Order Fulfillment",
+    "💬 4. Order Helpdesk & Email",
+    "🗂️ 5. Data Entry Mapper",
 ])
 
+with tab_research:
+    st.subheader("🔍 Product Research & Profit Calculator" if is_en else "🔍 Product Research & Profit Calculator (Winning Product Finder)")
+    st.write("Check if a product is profitable before listing and analyze competitor reviews or specs to find winning selling angles." if is_en else "I-compute agad kung kikita ang produkto bago i-list at ipa-analyze sa AI ang reviews o specs ng kalaban.")
 
-with tab1:
+    st.markdown("### 1. Dropshipping / E-Commerce Profit & Margin Calculator")
+    col_pr1, col_pr2, col_pr3 = st.columns(3)
+    with col_pr1:
+        currency_sym = st.selectbox("Currency:", ["$", "₱", "£", "€"], key="pr_curr")
+        selling_price = st.number_input("Target Selling Price:" if is_en else "Presyong Ibebenta (Selling Price):", min_value=0.0, value=29.99, step=1.0, key="pr_sell")
+        supplier_cost = st.number_input("Supplier Product Cost:" if is_en else "Puhunan sa Supplier (Cost):", min_value=0.0, value=9.50, step=0.5, key="pr_cost")
+    with col_pr2:
+        shipping_cost = st.number_input("Shipping / 3PL Cost:" if is_en else "Shipping / Packaging Cost:", min_value=0.0, value=4.00, step=0.5, key="pr_ship")
+        platform_fee_pct = st.number_input("Platform & Payment Fee (%):" if is_en else "Platform / Transaction Fee (%):", min_value=0.0, max_value=100.0, value=13.0, step=0.5, key="pr_fee")
+    with col_pr3:
+        ad_cost_per_sale = st.number_input("Est. Ad / Marketing Cost per Order:" if is_en else "Est. Ads / Marketing per Order:", min_value=0.0, value=5.00, step=0.5, key="pr_ads")
+        target_orders = st.number_input("Target Monthly Orders (Units):" if is_en else "Target Orders kada Buwan:", min_value=1, value=100, step=10, key="pr_units")
+
+    fee_amount = selling_price * (platform_fee_pct / 100.0)
+    total_cost = supplier_cost + shipping_cost + fee_amount + ad_cost_per_sale
+    net_profit = selling_price - total_cost
+    margin_pct = (net_profit / selling_price * 100.0) if selling_price > 0 else 0.0
+    monthly_profit = net_profit * target_orders
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Net Profit / Unit", f"{currency_sym}{net_profit:,.2f}")
+    m2.metric("Profit Margin", f"{margin_pct:.1f}%")
+    m3.metric("Total Cost / Unit", f"{currency_sym}{total_cost:,.2f}")
+    m4.metric(f"Est. Monthly Profit ({target_orders} orders)", f"{currency_sym}{monthly_profit:,.2f}")
+
+    if margin_pct >= 25:
+        st.success("✅ Strong profit margin (25%+). Good candidate for testing!" if is_en else "✅ Maganda ang tubo (25%+). Pwedeng-pwede itong i-test ibenta!")
+    elif margin_pct > 0:
+        st.warning("⚠️ Thin margin (under 25%). Watch out for ad costs or returns." if is_en else "⚠️ Medyo manipis ang tubo (wala pang 25%). Ingat sa gastos sa ads o returns.")
+    else:
+        st.error("❌ Losing money at this price. Increase selling price or find a cheaper supplier." if is_en else "❌ Lugi sa presyong ito. Taasan ang selling price o maghanap ng mas murang supplier.")
+
+    st.divider()
+    st.markdown("### 2. AI Competitor & Review Angle Analyzer" if is_en else "### 2. AI Competitor & Review Analyzer (Hanapin ang Bentahe)")
+    research_input = st.text_area(
+        "Paste competitor product description, supplier details, or customer reviews:" if is_en else "I-paste ang product description o customer reviews ng kalaban:",
+        height=160,
+        placeholder="Example: Customers love how quiet this portable blender is, but many complain the battery dies after 3 blends and the lid leaks if tilted...",
+        key="pr_text",
+    )
+
+    if st.button("🧠 Analyze Winning Angles & Pain Points" if is_en else "🧠 I-analyze ang Winning Angles & Pain Points", type="primary", key="btn_pr"):
+        if not research_input.strip():
+            st.warning("Please paste product details or reviews first." if is_en else "Mag-paste muna ng product details o reviews.")
+        else:
+            with st.spinner("Analyzing market angles..." if is_en else "Ina-analyze ng AI..."):
+                client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+                models_to_try = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
+                prompt = (
+                    "You are an expert E-Commerce Product Researcher.\n"
+                    f"Analyze the following product information / customer reviews and respond in {'English' if is_en else 'Taglish'}.\n"
+                    "Provide a clear, structured report with:\n"
+                    "1. **Target Audience** (Who buys this and why)\n"
+                    "2. **Top 3 Winning Angles / Hooks** (What to highlight in ads & listings)\n"
+                    "3. **Competitor Weaknesses / Customer Pain Points** (Complaints to solve or avoid)\n"
+                    "4. **Verdict & Bundle Ideas** (How to stand out from competitors)\n\n"
+                    f"INPUT:\n{research_input}"
+                )
+                analysis_out = ""
+                for attempt in range(4):
+                    current_model = models_to_try[attempt % len(models_to_try)]
+                    try:
+                        resp = client.models.generate_content(model=current_model, contents=prompt)
+                        analysis_out = resp.text
+                        break
+                    except BaseException:
+                        time.sleep(1.5)
+                if analysis_out:
+                    st.markdown(analysis_out)
+                else:
+                    st.error("Unable to generate analysis right now. Please try again.")
+
+
+with tab_lister:
     st.subheader("🛒 VA Product Lister")
     st.write("Upload a raw supplier CSV to generate accurate, SEO-optimized Shopify or WooCommerce product listings." if is_en else "I-upload ang raw supplier CSV para gumawa ng accurate at SEO-optimized Shopify o WooCommerce listings.")
 
@@ -205,6 +284,7 @@ with tab1:
 
             unique_list = list(unique_items.items())
             batches = [unique_list[i : i + BATCH_SIZE] for i in range(0, len(unique_list), BATCH_SIZE)]
+
 
             def process_prod_batch(batch_items):
                 payload = []
@@ -329,10 +409,10 @@ with tab1:
                 st.download_button(
                     label=f"📊 Download Formatted Excel ({platform})",
                     data=to_formatted_excel(out_df, sheet_title=f"{platform} Listings"),
-file_name=f"{platform.lower()}_ready_listings.xlsx",
-mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-use_container_width=True,
-)
+                    file_name=f"{platform.lower()}_ready_listings.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                )
             with col_d2:
                 st.download_button(
                     label=f"📁 Download Import CSV ({platform})",
@@ -342,7 +422,242 @@ use_container_width=True,
                     use_container_width=True,
                 )
 
-with tab2:
+
+with tab_fulfill:
+    st.subheader("📦 Order Fulfillment & Supplier Pick-List Organizer" if is_en else "📦 Order Fulfillment & Supplier Pick-List Organizer")
+    st.write("Upload exported orders from Shopee, Lazada, TikTok Shop, or Shopify to check missing shipping details (anti-RTS) and summarize items to order from suppliers." if is_en else "Mag-upload ng exported orders (Shopee, Lazada, TikTok, Shopify) para ma-check ang kulang na address/phone (iwas RTS) at makita ang total items per SKU para sa supplier.")
+
+    sample_orders_df = pd.DataFrame({
+        "Order ID": ["ORD-1001", "ORD-1002", "ORD-1003"],
+        "Customer Name": ["Maria Santos", "Juan Dela Cruz", "Ana Reyes"],
+        "Phone": ["09171234567", "", "09189876543"],
+        "Shipping Address": ["123 Rizal St, Angeles, Pampanga 2009", "45 Mabini Ave, Makati", ""],
+        "SKU / Product": ["EB-53-BLK", "EB-53-BLK", "Watch-SLV"],
+               "Quantity": ["2", "1", "3"],
+        "Order Status": ["To Ship", "To Ship", "Pending"],
+        "Tracking Number": ["JT882910", "", ""],
+    })
+    st.download_button(
+        label="Download Sample Orders CSV Template",
+        data=sample_orders_df.to_csv(index=False).encode("utf-8"),
+        file_name="sample_orders_fulfillment.csv",
+        mime="text/csv",
+        key="dl_sample_ord",
+    )
+
+    ord_file = st.file_uploader("Upload Exported Orders File (.csv or .xlsx)" if is_en else "Mag-upload ng Orders File (.csv o .xlsx)", type=["csv", "xlsx"], key="up_ord")
+
+    if ord_file:
+        if ord_file.name.endswith(".csv"):
+            ord_df = pd.read_csv(ord_file, dtype=str).fillna("")
+        else:
+            ord_df = pd.read_excel(ord_file, dtype=str).fillna("")
+
+        st.session_state["shared_orders_df"] = ord_df
+        ord_cols = list(ord_df.columns)
+
+        c_of1, c_of2, c_of3, c_of4 = st.columns(4)
+        with c_of1:
+            sku_col = st.selectbox("Product / SKU Column:", ord_cols, index=min(4, len(ord_cols) - 1), key="of_sku")
+        with c_of2:
+            qty_col = st.selectbox("Quantity Column:", ["(Count as 1)"] + ord_cols, index=min(6, len(ord_cols)), key="of_qty")
+        with c_of3:
+            phone_col = st.selectbox("Phone Column (for RTS Check):", ["(None)"] + ord_cols, index=min(3, len(ord_cols)), key="of_phone")
+        with c_of4:
+            addr_col = st.selectbox("Address Column (for RTS Check):", ["(None)"] + ord_cols, index=min(4, len(ord_cols)), key="of_addr")
+
+        def check_rts_risk(row):
+            issues = []
+            if phone_col != "(None)":
+                ph = str(row.get(phone_col, "")).strip()
+                if not ph or ph.lower() in ["nan", "none", "n/a"] or len(re.sub(r"\D", "", ph)) < 7:
+                    issues.append("Missing/Short Phone")
+            if addr_col != "(None)":
+                ad = str(row.get(addr_col, "")).strip()
+                if not ad or ad.lower() in ["nan", "none", "n/a"] or len(ad) < 10:
+                    issues.append("Incomplete Address")
+            return "⚠️ " + ", ".join(issues) if issues else "✅ Ready to Ship"
+
+        checked_df = ord_df.copy()
+        checked_df["Fulfillment Check"] = checked_df.apply(check_rts_risk, axis=1)
+
+        flagged_count = checked_df["Fulfillment Check"].str.startswith("⚠️").sum()
+        ready_count = len(checked_df) - flagged_count
+
+        k1, k2, k3 = st.columns(3)
+        k1.metric("Total Orders", len(checked_df))
+        k2.metric("✅ Ready to Ship", ready_count)
+        k3.metric("⚠️ Needs Attention (Anti-RTS)", flagged_count)
+
+        st.markdown("#### 1. Supplier Pick-List / Bulk Order Summary (By Product/SKU)")
+        temp_pick = checked_df.copy()
+        if qty_col == "(Count as 1)":
+            temp_pick["_qty_num"] = 1
+        else:
+            temp_pick["_qty_num"] = pd.to_numeric(temp_pick[qty_col], errors="coerce").fillna(1).astype(int)
+
+        pick_summary = temp_pick.groupby(sku_col, as_index=False)["_qty_num"].sum().rename(columns={sku_col: "Product / SKU", "_qty_num": "Total Units Needed"})
+        st.dataframe(pick_summary, use_container_width=True)
+
+        st.markdown("#### 2. Order Verification Table (Check Flagged Rows)")
+        st.dataframe(checked_df, use_container_width=True)
+
+        col_fd1, col_fd2 = st.columns(2)
+        with col_fd1:
+            st.download_button(
+                label="📊 Download Supplier Pick-List (.xlsx)",
+                data=to_formatted_excel(pick_summary, sheet_title="Supplier Pick List"),
+                file_name="supplier_pick_list.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="dl_pick_xlsx",
+            )
+        with col_fd2:
+            st.download_button(
+                label="📊 Download Verified Orders Report (.xlsx)",
+                data=to_formatted_excel(checked_df, sheet_title="Verified Orders"),
+                file_name="verified_orders_report.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="dl_ord_xlsx",
+            )
+
+with tab_helpdesk:
+    st.subheader("💬 E-Commerce Order Helpdesk & Email Responder" if is_en else "💬 E-Commerce Order Helpdesk & Email Responder (Zaapi-Style)")
+    st.write("Look up customer order details on the left and generate instant, polite customer support or email replies on the right." if is_en else "I-search ang order ng buyer sa kaliwa at gumawa agad ng magalang na sagot sa chat o email sa kanan.")
+
+    col_hd_left, col_hd_right = st.columns([1, 1.3])
+
+    found_order_context = ""
+    with col_hd_left:
+        st.markdown("#### 🔎 Quick Order Lookup")
+        hd_file = st.file_uploader(
+            "Upload Orders CSV/Excel (or use file from Tab 3):" if is_en else "Mag-upload ng Orders CSV/Excel (o gamitin ang file sa Tab 3):",
+            type=["csv", "xlsx"],
+            key="up_hd",
+        )
+        active_ord_df = None
+        if hd_file:
+            if hd_file.name.endswith(".csv"):
+                active_ord_df = pd.read_csv(hd_file, dtype=str).fillna("")
+            else:
+                active_ord_df = pd.read_excel(hd_file, dtype=str).fillna("")
+        elif "shared_orders_df" in st.session_state:
+            active_ord_df = st.session_state["shared_orders_df"]
+            st.caption("✅ Using orders loaded from Tab 3." if is_en else "✅ Gamit ang orders mula sa Tab 3.")
+
+        if active_ord_df is not None:
+            search_query = st.text_input(
+                "Search Order ID, Buyer Name, or Tracking #:" if is_en else "I-type ang Order ID, Pangalan ng Buyer, o Tracking #:",
+                placeholder="Example: ORD-1001 or Maria",
+                key="hd_search",
+            )
+            if search_query.strip():
+                mask = active_ord_df.apply(lambda r: r.astype(str).str.contains(search_query.strip(), case=False, na=False).any(), axis=1)
+                matched = active_ord_df[mask]
+                if len(matched) > 0:
+                    st.success(f"Found {len(matched)} matching order(s):")
+                    st.dataframe(matched, use_container_width=True)
+                    first_rec = matched.iloc[0].to_dict()
+                    found_order_context = " | ".join([f"{k}: {v}" for k, v in first_rec.items() if str(v).strip()])
+                else:
+                    st.warning("No matching order found." if is_en else "Walang nahanap na katugmang order.")
+        else:
+            st.info("Upload an orders file above to search buyer status & tracking numbers while replying, or use the Email Responder directly on the right." if is_en else "Mag-upload ng orders file sa itaas para makita ang tracking/status habang sumasagot, o direktang gamitin ang Email Responder sa kanan.")
+
+    with col_hd_right:
+        st.markdown("#### ✉️ AI Customer Chat & Email Reply")
+        col_em1, col_em2 = st.columns(2)
+        with col_em1:
+            email_tone = st.selectbox(
+                "1. Select Reply Tone:" if is_en else "1. Piliin ang Tono ng Reply:",
+                [
+                    "Professional & Polite (Standard Business)",
+                    "Empathetic & Apologetic (Customer Support / Complaints)",
+                    "Friendly & Warm (Shopee/Lazada/TikTok Chat)",
+                    "Direct & Concise (Short & Executive)",
+                    "Persuasive & Sales-Oriented (Lead Follow-up)",
+                ],
+                key="em_tone",
+            )
+        with col_em2:
+            reply_lang = st.selectbox(
+                "2. Reply Language:" if is_en else "2. Wika ng Reply:",
+                ["English (Professional)", "Taglish (PH Customer Support)"],
+                index=0,
+                key="em_lang",
+            )
+
+        received_email = st.text_area(
+            "3. Paste Customer Chat or Email Here:" if is_en else "3. I-paste Dito ang Chat o Email ng Customer:",
+            height=150,
+            placeholder="Example: Hi, I ordered wireless earbuds (Order #ORD-1001). Is my order shipping today?",
+            key="em_input",
+        )
+
+        default_notes = found_order_context if found_order_context else ""
+        key_points = st.text_area(
+            "4. Order Details / Facts to Include (Auto-filled if order found on left):" if is_en else "4. Order Details / Impormasyong Isasama sa Sagot:",
+            value=default_notes,
+            height=80,
+            placeholder="Example: Order #ORD-1001 is To Ship via J&T, tracking is JT882910.",
+            key="em_notes",
+        )
+
+        if st.button("✨ Generate Reply Suggestions" if is_en else "✨ Gumawa ng Reply Suggestions", type="primary", key="btn_em"):
+            if not received_email.strip():
+                st.warning("Please paste the received message first." if is_en else "Pakilagay muna ang natanggap na message o email.")
+            else:
+                with st.spinner("Drafting 3 reply options..." if is_en else "Gumagawa ng 3 reply options..."):
+                    client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+                    models_to_try = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
+
+                    prompt = (
+                        "You are an expert Executive Virtual Assistant and E-Commerce Customer Support Specialist.\n"
+                        "Read the received message/email below and generate 3 distinct, ready-to-send reply suggestions.\n"
+                        f"Tone: {email_tone}\n"
+                        f"Language: {reply_lang}\n"
+                        f"Key Facts/Order Details to include: {key_points if key_points.strip() else 'None specified - respond appropriately based on context.'}\n"
+                        f"RECEIVED MESSAGE:\n{received_email}\n\n"
+                        "STRICT RULES:\n"
+                        "- Do NOT invent order numbers, tracking numbers, prices, dates, or policies not mentioned in the input or key facts.\n"
+                        "- Use placeholders like [Your Name] or [Store Name] where appropriate.\n"
+                        '- Return ONLY a VALID JSON ARRAY of 3 objects, each with keys: "option_title" (e.g., "Option 1: Polite Marketplace Chat Reply"), "subject" (suggested email subject line), and "body" (complete formatted email reply).'
+                    )
+
+                    suggestions = None
+                    last_err = ""
+                    for attempt in range(4):
+                        current_model = models_to_try[attempt % len(models_to_try)]
+                        try:
+                            response = client.models.generate_content(
+                                model=current_model,
+                                contents=prompt,
+                                config={"response_mime_type": "application/json"},
+                            )
+                            data = parse_ai_json(response.text)
+                            if isinstance(data, list) and len(data) > 0:
+                                suggestions = data
+                                break
+                        except BaseException as err:
+                            last_err = str(err)
+                            if any(k in last_err.lower() for k in ["429", "503", "quota", "overloaded"]):
+                                time.sleep(2.5 * (attempt + 1))
+                            elif "404" in last_err:
+                                continue
+                            else:
+                                time.sleep(0.5)
+
+                    if suggestions:
+                        st.success("✅ Here are 3 ready-to-send reply options!" if is_en else "✅ Narito ang 3 reply options!")
+                        for idx, item in enumerate(suggestions):
+                            st.markdown(f"**{item.get('option_title', f'Option {idx + 1}')}**")
+                            full_email_text = f"Subject: {item.get('subject', 'Re: Your Order Inquiry')}\n\n{item.get('body', '')}"
+                            st.code(full_email_text, language="text")
+                    else:
+                        st.error(f"Could not generate replies right now: {last_err}")
+
+with tab_data:
     st.subheader("🗂️ Data Entry & Lead Generation Mapper")
     st.write("Upload unorganized CSV or Excel files (even if names, addresses, and phone numbers are mixed together), select a template, and let AI structure and format them into a client-ready spreadsheet." if is_en else "Mag-upload ng magulong file (kahit halo-halo ang pangalan, address, at phone sa iisang cell), pumili ng template, at ifo-format ito ng AI nang Client-Ready.")
 
@@ -598,95 +913,3 @@ with tab2:
                 use_container_width=True,
                 key="dl_de_csv",
             )
-
-with tab3:
-    st.subheader("✉️ Email Responder & Inbox Assistant")
-    st.write("Paste a received client or customer email below, choose your desired tone, and get 3 ready-to-send reply suggestions." if is_en else "I-paste ang natanggap na email sa ibaba, pumili ng tono, at makakuha ng 3 ready-to-send reply suggestions.")
-
-    col_em1, col_em2 = st.columns(2)
-    with col_em1:
-        email_tone = st.selectbox(
-            "1. Select Reply Tone:" if is_en else "1. Piliin ang Tono ng Reply:",
-            [
-                "Professional & Polite (Standard Business)",
-                "Empathetic & Apologetic (Customer Support / Complaints)",
-                "Friendly & Warm (Client Relationship)",
-                "Direct & Concise (Short & Executive)",
-                "Persuasive & Sales-Oriented (Lead Follow-up)",
-            ],
-            key="em_tone",
-        )
-    with col_em2:
-        reply_lang = st.selectbox(
-            "2. Reply Language:" if is_en else "2. Wika ng Reply:",
-            ["English (Professional)", "Taglish (PH Customer Support)"],
-            index=0,
-            key="em_lang",
-        )
-
-    received_email = st.text_area(
-        "3. Paste the Received Email Here:" if is_en else "3. I-paste Dito ang Natanggap na Email:",
-        height=180,
-        placeholder="Example: Hi, I ordered a wireless earbuds last week (Order #1045) and haven't received a tracking number yet. Can you check on this? Thanks, Sarah",
-        key="em_input",
-    )
-
-    key_points = st.text_input(
-        "4. Key Facts / Instructions to Include (Optional):" if is_en else "4. Mga Detalyeng Gustong Isama sa Sagot (Optional):",
-        placeholder="Example: Order #1045 was shipped today via J&T, tracking is JT998877, arrives in 2-3 days.",
-        key="em_notes",
-    )
-
-    if st.button("✨ Generate Reply Suggestions" if is_en else "✨ Gumawa ng Reply Suggestions", type="primary", key="btn_em"):
-        if not received_email.strip():
-            st.warning("Please paste the received email first." if is_en else "Pakilagay muna ang natanggap na email.")
-        else:
-            with st.spinner("Drafting 3 professional reply options..." if is_en else "Gumagawa ng 3 reply options..."):
-                client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
-                models_to_try = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
-
-                prompt = (
-                    "You are an expert Executive Virtual Assistant and Customer Support Specialist.\n"
-                    "Read the received email below and generate 3 distinct, ready-to-send email reply suggestions.\n"
-                    f"Tone: {email_tone}\n"
-                    f"Language: {reply_lang}\n"
-                    f"Key Facts/Instructions to include: {key_points if key_points.strip() else 'None specified - respond appropriately based on context.'}\n"
-                    f"RECEIVED EMAIL:\n{received_email}\n\n"
-                    "STRICT RULES:\n"
-                    "- Do NOT invent order numbers, prices, dates, or policies not mentioned in the input or key facts.\n"
-                    "- Use placeholders like [Your Name] or [Company Name] where appropriate.\n"
-                    '- Return ONLY a VALID JSON ARRAY of 3 objects, each with keys: "option_title" (e.g., "Option 1: Standard Polite Reply"), "subject" (suggested email subject line), and "body" (complete formatted email reply with greeting and sign-off).'
-                )
-
-                suggestions = None
-                last_err = ""
-                for attempt in range(4):
-                    current_model = models_to_try[attempt % len(models_to_try)]
-                    try:
-                        response = client.models.generate_content(
-                            model=current_model,
-                            contents=prompt,
-                            config={"response_mime_type": "application/json"},
-                        )
-                        data = parse_ai_json(response.text)
-                        if isinstance(data, list) and len(data) > 0:
-                            suggestions = data
-                            break
-                    except BaseException as err:
-                        last_err = str(err)
-                        if any(k in last_err.lower() for k in ["429", "503", "quota", "overloaded"]):
-                            time.sleep(2.5 * (attempt + 1))
-                        elif "404" in last_err:
-                            continue
-                        else:
-                            time.sleep(0.5)
-
-                if suggestions:
-                    st.success("✅ Here are 3 ready-to-send reply options! Click the copy icon on the top-right of any box." if is_en else "✅ Narito ang 3 reply options! I-click ang copy icon sa kanang itaas ng box.")
-                    for idx, item in enumerate(suggestions):
-                        st.markdown(f"### {item.get('option_title', f'Option {idx + 1}')}")
-                        full_email_text = f"Subject: {item.get('subject', 'Re: Your Inquiry')}\n\n{item.get('body', '')}"
-                        st.code(full_email_text, language="text")
-                else:
-                    st.error(f"Could not generate replies right now: {last_err}")
-
