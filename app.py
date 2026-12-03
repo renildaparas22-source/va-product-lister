@@ -128,7 +128,7 @@ def to_formatted_excel(df, sheet_title="Client Ready Data"):
                 worksheet.write_string(row_num + 1, col_num, val, row_style)
 
         for i, col in enumerate(df.columns):
-            max_len = max(df[col].astype(str).map(len).max() if len(df) > 0 else 0, len(col)) + 5
+            max_len = max(int(df[col].astype(str).str.len().max()) if len(df) > 0 else 0, len(str(col))) + 5
             col_width = min(max(max_len, 14), 45)
             worksheet.set_column(i, i, col_width)
 
